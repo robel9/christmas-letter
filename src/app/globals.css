@@ -1,0 +1,396 @@
+@import "tailwindcss";
+
+/* Night blue, cream paper, letterbox red and a little gold: the colours of the app itself. */
+@theme {
+  --color-night: #1d3f56;
+  --color-night-deep: #163247;
+  --color-cream: #fff8e8;
+  --color-gold: #f7c948;
+  --color-red: #c4452f;
+  --color-ink: #1c3a52;
+  --color-ink-soft: #4b6376;
+  --color-page: #fdf9ee;
+  /* Errors on paper, and errors on the night-blue page. */
+  --color-alert: #a32a1c;
+  --color-alert-light: #ffc4b5;
+  --font-display: var(--f-display), var(--f-ethiopic), Georgia, serif;
+  --font-body: var(--f-body), var(--f-ethiopic), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-night);
+    /* Keep focused fields clear of the fixed bar on the writing page. */
+    scroll-padding-bottom: 7rem;
+  }
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: var(--font-body);
+    font-size: 1.0625rem;
+    line-height: 1.5;
+    color: var(--color-cream);
+    background: var(--color-night);
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  :lang(am) :is(h1, h2),
+  :is(h1, h2):lang(am) {
+    line-height: 1.32;
+  }
+  /* The Latin space is too narrow between Ethiopic words. */
+  :lang(am) {
+    word-spacing: 0.14em;
+  }
+  button,
+  [role="radio"],
+  summary {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Buttons are cut like gift tags: two clipped corners and a punched hole. */
+  .btn {
+    --fill: var(--color-gold);
+    --on-fill: var(--color-ink);
+    position: relative;
+    isolation: isolate;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.25rem;
+    padding: 0.55rem 1.5rem 0.55rem 2.6rem;
+    font-weight: 700;
+    font-size: 1.125rem;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--on-fill);
+    transition: transform 0.18s ease-out;
+  }
+  .btn::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: radial-gradient(circle at 1.45rem 50%, transparent 0.3rem, var(--fill) 0.34rem);
+    clip-path: polygon(0.95rem 0, 100% 0, 100% 100%, 0.95rem 100%, 0 calc(100% - 0.95rem), 0 0.95rem);
+  }
+  .btn:hover:not([aria-disabled="true"], :disabled) {
+    transform: rotate(-1deg) translateY(-1px);
+  }
+  .btn:active:not([aria-disabled="true"], :disabled) {
+    transform: translateY(1px);
+  }
+  .btn[aria-disabled="true"],
+  .btn:disabled {
+    opacity: 0.72;
+    cursor: default;
+  }
+  .btn-line {
+    padding-inline: 1.3rem;
+    color: inherit;
+  }
+  .btn-line::before {
+    background: none;
+    clip-path: none;
+    border: 2px solid currentColor;
+    border-radius: 2px;
+  }
+  .link {
+    min-height: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.28em;
+  }
+  .link:hover {
+    text-decoration-thickness: 3px;
+  }
+  .sheet {
+    color: var(--color-ink);
+    background: var(--color-page) url(/textures/paper.webp) 0 0 / 200px;
+    box-shadow: 0 1px 0 #fff inset, 0 14px 30px -14px rgb(5 20 34 / 0.7);
+  }
+  .field {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 2px solid var(--color-ink);
+    padding: 0.3rem 0.1rem;
+    outline: none;
+  }
+  .field:focus-visible {
+    border-bottom-color: var(--color-red);
+    box-shadow: 0 2px 0 var(--color-red);
+  }
+  .field[aria-invalid="true"] {
+    border-bottom-color: var(--color-alert);
+  }
+  .keepsake {
+    margin: auto;
+    width: min(94vw, 480px);
+    max-height: 94vh;
+    overflow-y: auto;
+    padding: 1.25rem;
+    color: var(--color-ink);
+    background: var(--color-page);
+  }
+  .keepsake::backdrop {
+    background: rgb(0 0 0 / 0.72);
+  }
+}
+
+/* ── The letter ─────────────────────────────────────────────────────────── */
+.envelope-button:focus-visible {
+  outline-offset: 14px;
+}
+.skip,
+.reader {
+  -webkit-overflow-scrolling: touch;
+}
+/* Over a letter scene the design supplies the button colours. */
+.reader .btn-scene {
+  --fill: var(--scene-fill);
+  --on-fill: var(--scene-on-fill);
+}
+
+/* Each word is uncovered from left to right, like a line being written. */
+.ink {
+  display: inline-block;
+  max-width: 100%;
+}
+[data-ink="blank"] .ink {
+  opacity: 0;
+}
+[data-ink="writing"] .ink {
+  animation: ink var(--ink-time) linear var(--ink-delay) both;
+}
+@keyframes ink {
+  0% {
+    opacity: 0;
+    clip-path: inset(-0.5em 100% -0.6em -0.3em);
+  }
+  1% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(-0.5em -0.5em -0.6em -0.3em);
+  }
+}
+
+.arrive {
+  animation: arrive 1.9s cubic-bezier(0.18, 0.75, 0.25, 1) both;
+}
+@keyframes arrive {
+  from {
+    transform: perspective(1200px) translate3d(14vw, 46vh, -500px) rotateY(-34deg) rotateX(24deg) rotateZ(13deg);
+  }
+  to {
+    transform: perspective(1200px) translate3d(0, 0, 0);
+  }
+}
+.float {
+  animation: float 7s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0) rotate(-1.4deg);
+  }
+  50% {
+    transform: translateY(-11px) rotate(1.1deg);
+  }
+}
+.hint {
+  animation: hint-in 0.9s ease-out 2s both, hint-pulse 3s ease-in-out 3.2s infinite;
+}
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes hint-pulse {
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* ── Scenes ─────────────────────────────────────────────────────────────── */
+.twinkle {
+  animation: twinkle 4.2s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.25;
+  }
+}
+.breathe {
+  animation: breathe 6s ease-in-out infinite;
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.78;
+  }
+}
+.sway {
+  animation: sway 8s ease-in-out infinite;
+}
+@keyframes sway {
+  0%, 100% {
+    transform: rotate(-1.2deg);
+  }
+  50% {
+    transform: rotate(1.2deg);
+  }
+}
+.flicker {
+  animation: flicker 2.3s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%, 100% {
+    transform: scale(1, 1) skewX(0);
+  }
+  18% {
+    transform: scale(0.95, 1.07) skewX(2deg);
+  }
+  37% {
+    transform: scale(1.04, 0.94) skewX(-2.5deg);
+  }
+  61% {
+    transform: scale(0.97, 1.05) skewX(1deg);
+  }
+  82% {
+    transform: scale(1.03, 0.96) skewX(-1deg);
+  }
+}
+.glow-flicker {
+  animation: glow-flicker 2.9s ease-in-out infinite;
+}
+@keyframes glow-flicker {
+  0%, 100% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.86;
+  }
+  41% {
+    opacity: 0.97;
+  }
+  63% {
+    opacity: 0.8;
+  }
+}
+.pane-snow {
+  animation: pane-snow 10s linear infinite;
+}
+@keyframes pane-snow {
+  to {
+    transform: translate(-22px, 330px);
+  }
+}
+.fade-in {
+  animation: fade-in 1.4s ease-out both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Final effects ──────────────────────────────────────────────────────── */
+.stamp-in {
+  animation: stamp-in 0.5s cubic-bezier(0.5, 0, 0.9, 0.5) both;
+  transform-origin: 30% 50%;
+}
+@keyframes stamp-in {
+  0% {
+    opacity: 0;
+    transform: scale(2.3) rotate(9deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(0.95) rotate(0);
+  }
+  72% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: none;
+  }
+}
+.star-settle {
+  animation: fade-in 1.6s ease-out 2.3s both;
+}
+.shooting-star {
+  position: absolute;
+  left: 100%;
+  width: min(58vw, 420px);
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #fff, rgb(190 212 255 / 0.75) 22%, transparent);
+  filter: drop-shadow(0 0 7px #cfe0ff);
+  transform: rotate(-24deg);
+  opacity: 0;
+  animation: shoot 1.5s cubic-bezier(0.3, 0.1, 0.6, 1) 0.15s both;
+}
+.shooting-star::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: -4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 18px 6px #dbe7ff;
+}
+.shooting-star-late {
+  width: min(34vw, 220px);
+  height: 2px;
+  animation-delay: 1.25s;
+  animation-duration: 1.1s;
+}
+@keyframes shoot {
+  0% {
+    opacity: 0;
+    transform: rotate(-24deg) translateX(0);
+  }
+  12%, 72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-24deg) translateX(max(-190vw, -1900px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .arrive {
+    animation: fade-in 0.8s ease-out both !important;
+  }
+}
