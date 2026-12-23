@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       },
       { source: "/l/:path*", headers: privatePage },
       { source: "/sent/:path*", headers: privatePage },
+      { source: "/admin", headers: privatePage },
       {
         source: "/textures/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],

@@ -21,6 +21,7 @@ export const emptyDraft: Draft = {
 };
 
 const DRAFT = `${site.slug}-draft`;
+const CONTACT = `${site.slug}-contact`;
 const REPLY = `${site.slug}-reply`;
 
 // Storage can be blocked (private windows, some in-app browsers). The form
@@ -56,6 +57,14 @@ export function loadDraft(): Draft {
 }
 export const saveDraft = (d: Draft) => write("localStorage", DRAFT, d);
 export const clearDraft = () => write("localStorage", DRAFT, null);
+
+/** Remembered on this device only, so the next letter needs one tap. */
+export type SavedContact = { name: string; phone: string };
+export const saveContact = (c: SavedContact) => write("localStorage", CONTACT, c);
+export function loadContact(): SavedContact {
+  const c = read("localStorage", CONTACT);
+  return { name: str(c?.name, limits.name), phone: str(c?.phone, 40) };
+}
 
 /** Names for "Write a letter back". Kept out of the URL because they are private. */
 export type Reply = { senderName: string; receiverName: string };

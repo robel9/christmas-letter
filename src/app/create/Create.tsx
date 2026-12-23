@@ -11,7 +11,8 @@ import { limits, site } from "@/config/site";
 import { useI18n } from "@/i18n/I18nProvider";
 import { fill } from "@/i18n/translations";
 import { useHydrated } from "@/lib/device";
-import { clearDraft, emptyDraft, getReply, loadDraft, saveDraft, setReply, type Draft, type Reply } from "@/lib/draft";
+import { normalizePhone } from "@/lib/contact";
+import { clearDraft, emptyDraft, getReply, loadContact, loadDraft, saveContact, saveDraft, setReply, type Draft, type Reply } from "@/lib/draft";
 import { designIds, handwritingIds, letterInput } from "@/lib/letter";
 import { clampChars, countChars, textLang } from "@/lib/text";
 
@@ -48,6 +49,10 @@ function Form() {
   const [starter, setStarter] = useState<StarterKey | null>(null);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [contact, setContact] = useState(() => {
+    const saved = loadContact();
+    return { name: saved.name || null, phone: saved.phone } as { name: string | null; phone: string };
+  });
   const [website, setWebsite] = useState("");
   const busy = useRef(false);
   const created = useRef(false);
@@ -58,8 +63,11 @@ function Form() {
   const to = draft.receiverName.trim();
   const namesOk = Boolean(from && to);
   const textOk = Boolean(draft.message.trim());
+  // The name on the letter is a good first guess, until another one is typed.
+  const contactName = contact.name ?? from;
+  const phone = normalizePhone(contact.phone);
   // The step lives in the address, so the phone's own back button works.
-  const asked = Math.min(4, Math.max(1, Number(params.get("step")) || 1));
+  const asked = Math.min(5, Math.max(1, Number(params.get("step")) || 1));
   const step = !namesOk ? 1 : !textOk ? Math.min(asked, 2) : asked;
 
   useEffect(() => {
@@ -106,8 +114,14 @@ function Form() {
     else setStarter(k);
   }
 
-  async function createLetter() {
+  async function createLetter(e: FormEvent) {
+    e.preventDefault();
     if (busy.current) return;
+    if (!contactName.trim() || !phone) {
+      setTried(true);
+      document.getElementById(contactName.trim() ? "phone" : "contact")?.focus();
+      return;
+    }
     busy.current = true;
     setSaving(true);
     setFailure(null);
@@ -118,13 +132,14 @@ function Form() {
         const res = await fetch("/api/letters", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ ...parsed.data, nickname: website }),
+          body: JSON.stringify({ ...parsed.data, contactName, contactPhone: phone, nickname: website }),
           signal: AbortSignal.timeout?.(25_000),
         });
         const body = (await res.json().catch(() => null)) as { id?: string; error?: Failure } | null;
         if (res.ok && body?.id) {
           created.current = true;
           clearDraft();
+          saveContact({ name: contactName.trim(), phone });
           // Stay locked: the page is leaving, and a second tap must not send twice.
           router.push(`/sent/${body.id}`);
           return;
@@ -180,23 +195,97 @@ function Form() {
         </h1>
         <LetterExperience
           letter={{ ...draft, senderName: from, receiverName: to, message: draft.message.trimEnd(), createdAt: now }}
-          bottomInset={failure ? 150 : 84}
+          bottomInset={84}
         />
         <div className="fixed inset-x-0 bottom-0 z-20 bg-night-deep px-4 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-          {failure && (
-            <p role="alert" className="mx-auto mb-3 max-w-xl font-bold text-alert-light">
-              {fill(c.errors[failure], { max: limits.lettersPerHour })}
-            </p>
-          )}
           <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
-            <button type="button" className="btn btn-line" onClick={() => go(3)} disabled={saving}>
+            <button type="button" className="btn btn-line" onClick={() => go(3)}>
               {c.preview.edit}
             </button>
-            <button type="button" className="btn" onClick={createLetter} aria-disabled={saving}>
-              {saving ? c.preview.creating : failure ? c.errors.retry : c.preview.create}
+            <button type="button" className="btn" onClick={() => go(5)}>
+              {c.preview.create}
             </button>
           </div>
         </div>
+      </main>
+    );
+  }
+
+  if (step === 5) {
+    const l = c.login;
+    const nameMissing = tried && !contactName.trim();
+    const phoneWrong = tried && !phone;
+    return (
+      <main className="flex min-h-[100svh] flex-col bg-night">
+        <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 pt-3">
+          <Link href="/" className="font-display text-lg">
+            {site.name[lang]}
+          </Link>
+          <LanguageToggle className="-mr-2" />
+        </header>
+        <form onSubmit={createLetter} noValidate className="mx-auto w-full max-w-xl px-5 pt-8 pb-12 sm:pt-16">
+          <h1 ref={heading} tabIndex={-1} className="text-[clamp(2rem,8vw,3rem)] outline-none">
+            {l.heading}
+          </h1>
+          <p className="mt-3 text-[1.15rem] [overflow-wrap:anywhere]">{fill(l.lead, { to })}</p>
+          <div className="sheet mt-7 space-y-7 px-6 pt-7 pb-8 sm:px-10">
+            <div>
+              <label htmlFor="contact" className="font-display text-2xl">
+                {l.name}
+              </label>
+              <input
+                id="contact"
+                name="name"
+                autoComplete="name"
+                autoCapitalize="words"
+                enterKeyHint="next"
+                className="field text-[1.4rem]"
+                value={contactName}
+                onChange={(e) => setContact((v) => ({ ...v, name: clampChars(e.target.value, limits.name) }))}
+                aria-invalid={nameMissing}
+                aria-describedby="contact-note"
+              />
+              <p id="contact-note" className="mt-1.5 text-base font-bold text-alert">
+                {nameMissing ? c.names.required : ""}
+              </p>
+            </div>
+            <div>
+              <label htmlFor="phone" className="font-display text-2xl">
+                {l.phone}
+              </label>
+              <input
+                id="phone"
+                name="tel"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                enterKeyHint="go"
+                className="field text-[1.4rem] tabular-nums"
+                value={contact.phone}
+                onChange={(e) => setContact((v) => ({ ...v, phone: e.target.value.slice(0, 40) }))}
+                aria-invalid={phoneWrong}
+                aria-describedby="phone-note"
+              />
+              <p id="phone-note" className={`mt-1.5 text-base ${phoneWrong ? "font-bold text-alert" : ""}`}>
+                {phoneWrong ? l.phoneWrong : l.phoneHint}
+              </p>
+            </div>
+          </div>
+          <p className="mt-5 [overflow-wrap:anywhere]">{fill(l.privacy, { to })}</p>
+          {failure && (
+            <p role="alert" className="mt-5 font-bold text-alert-light">
+              {fill(c.errors[failure], { max: limits.lettersPerHour })}
+            </p>
+          )}
+          <div className="mt-7 flex items-center justify-between gap-4">
+            <button type="button" className="btn btn-line" onClick={() => go(4)} disabled={saving}>
+              {t.common.back}
+            </button>
+            <button type="submit" className="btn" aria-disabled={saving}>
+              {saving ? c.preview.creating : failure ? c.errors.retry : l.button}
+            </button>
+          </div>
+        </form>
       </main>
     );
   }

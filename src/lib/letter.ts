@@ -15,7 +15,7 @@ export type Language = (typeof languages)[number];
 // be used to disguise text. Line breaks and tabs are kept.
 const UNSAFE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g;
 
-const name = z
+export const personName = z
   .string()
   .transform((s) => s.replace(UNSAFE, "").replace(/\s+/g, " ").trim())
   .refine((s) => s.length > 0 && countChars(s) <= limits.name);
@@ -26,8 +26,8 @@ const message = z
   .refine((s) => s.length > 0 && countChars(s) <= limits.message);
 
 export const letterInput = z.object({
-  senderName: name,
-  receiverName: name,
+  senderName: personName,
+  receiverName: personName,
   message,
   designId: z.enum(designIds),
   handwritingId: z.enum(handwritingIds),

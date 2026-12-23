@@ -4,7 +4,11 @@ Write a letter, choose a design, and send a private link. The receiver gets a
 sealed envelope. They tap it, the seal breaks, and the letter unfolds.
 
 Next.js (App Router), TypeScript, Tailwind CSS, Motion, canvas particles and
-Upstash Redis. No accounts.
+Upstash Redis.
+
+Before getting the link, the sender types a name and a phone number. There is no
+code by SMS, so the number is not verified and gives no access to earlier
+letters. The owner sees names and numbers on the admin page.
 
 ## Run it on your computer
 
@@ -68,6 +72,9 @@ site will open, but letters cannot be saved until the next step.
 used by the "Report this letter" link, so receivers can see it. The link stays
 hidden while the variable is empty.
 
+Add `ADMIN_PASSWORD` too: a long password of your own, at least 10 characters. It
+opens the admin page at `/admin`.
+
 **5. Redeploy.** Go to **Deployments**, open the menu on the latest one and
 choose **Redeploy**. New variables only apply to new deployments.
 
@@ -99,7 +106,16 @@ See `.env.example`.
 | --- | --- | --- |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | On Vercel | Letter storage and rate limits. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` also work. |
 | `REPORT_EMAIL` | Recommended | Contact for "Report this letter" |
+| `ADMIN_PASSWORD` | For `/admin` | Opens the admin page. Changing it signs everyone out. |
 | `NEXT_PUBLIC_SITE_URL` | Optional | Fixed address for shared links |
+
+## Admin page
+
+`/admin` lists the letters (names, design, date and who sent them) and the people
+who logged in (name, phone, number of letters). It can find a reported letter by
+its link and delete it. It never shows the text of a letter. Signing in lasts 12
+hours, and one address can try 10 times an hour. Letters saved before this page
+existed are not listed.
 
 ## Change things
 
@@ -146,11 +162,13 @@ file and keep its name. If a file is missing, the letter opens in silence.
   pages are `noindex` and send no referrer.
 - Link previews and page metadata contain the names, never the message.
 - Letters are deleted by Redis after 365 days and cannot be edited.
-- Letter text is never logged. IP addresses are only stored as a hash, for rate
+- The sender's name and phone number are stored apart from the letter, shown only on
+  the admin page, and deleted 12 months after that person's last letter.
+- Letter text and phone numbers are never logged. IP addresses are only stored as a hash, for rate
   limiting.
 
-To remove a reported letter, open the database in the Upstash console and delete
-the key `letter:<id>`. The id is in the subject of the report email. A copy of
+To remove a reported letter, paste its link on the admin page and delete it. The id
+in the subject of the report email works too. A copy of
 the preview picture can stay in Vercel's cache for up to a day.
 
 ## Fonts and licences

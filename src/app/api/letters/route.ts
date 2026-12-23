@@ -1,4 +1,5 @@
 import { nanoid } from "nanoid";
+import { contactInput } from "@/lib/contact";
 import { letterInput } from "@/lib/letter";
 import { allowCreate, clientIp } from "@/lib/rate-limit";
 import { saveLetter, storageMissing } from "@/lib/store";
@@ -24,7 +25,9 @@ export async function POST(request: Request) {
   if (body && typeof body === "object" && "nickname" in body && body.nickname) return fail("invalid", 400);
 
   const parsed = letterInput.safeParse(body);
-  if (!parsed.success) return fail("invalid", 400);
+  // No link without a name and a phone number. They are not verified.
+  const contact = contactInput.safeParse(body);
+  if (!parsed.success || !contact.success) return fail("invalid", 400);
 
   if (storageMissing) {
     console.error("Letter storage is not configured: connect Upstash Redis to this project.");
@@ -34,7 +37,10 @@ export async function POST(request: Request) {
   try {
     if (!(await allowCreate(clientIp(request.headers)))) return fail("rate_limited", 429);
     const id = nanoid(16);
-    await saveLetter({ ...parsed.data, id, createdAt: new Date().toISOString() });
+    await saveLetter(
+      { ...parsed.data, id, createdAt: new Date().toISOString() },
+      { name: contact.data.contactName, phone: contact.data.contactPhone },
+    );
     return Response.json({ id }, { status: 201 });
   } catch (error) {
     // Only the kind of failure is logged, never anything from the letter. A

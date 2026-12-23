@@ -12,4 +12,6 @@ export const limits = {
   expiryDays: 365,
   /** Letters one IP address may create per hour. */
   lettersPerHour: 10,
+  /** Wrong or right, admin sign-in attempts one IP address may make per hour. */
+  adminTriesPerHour: 10,
 } as const;
